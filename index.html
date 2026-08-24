@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14151c">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Point your camera at socks on the bed and it boxes up the matching pairs.">
+<style>*{box-sizing:border-box}html,body{margin:0;padding:0}</style>
+</head>
+<body>
+<title>Sock Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,500..700,0..100,0..1&family=Karla:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+
+<style>
+/* ---------- tokens ---------- */
+:root{
+  --linen:#f3efe7;
+  --linen-2:#e9e3d7;
+  --ink:#20222c;
+  --ink-soft:#5b5e6e;
+  --ink-faint:#8d8f9d;
+  --rule:#d8d2c4;
+  --suds:#5a63c9;
+  --suds-soft:#eceafa;
+  --match:#2fae6a;
+  --lonely:#d98b28;
+
+  --bg:var(--linen);
+  --surface:#fbf9f5;
+  --surface-2:var(--linen-2);
+  --text:var(--ink);
+  --text-soft:var(--ink-soft);
+  --text-faint:var(--ink-faint);
+  --border:var(--rule);
+  --accent:var(--suds);
+  --accent-wash:var(--suds-soft);
+  --accent-ink:#ffffff;
+  --viewfinder:#0e0f14;
+  --shadow:0 1px 2px rgba(32,34,44,.06),0 8px 24px rgba(32,34,44,.08);
+
+  --step-0:.8125rem;
+  --step-1:.9375rem;
+  --step-2:1.0625rem;
+  --step-3:1.375rem;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#14151c;
+    --surface:#1c1e28;
+    --surface-2:#252838;
+    --text:#ece8df;
+    --text-soft:#a8a9b8;
+    --text-faint:#787a8b;
+    --border:#31344a;
+    --accent:#98a0f0;
+    --accent-wash:#262a44;
+    --accent-ink:#14151c;
+    --match:#43cd84;
+    --lonely:#eba949;
+    --viewfinder:#0a0b0f;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14151c;
+  --surface:#1c1e28;
+  --surface-2:#252838;
+  --text:#ece8df;
+  --text-soft:#a8a9b8;
+  --text-faint:#787a8b;
+  --border:#31344a;
+  --accent:#98a0f0;
+  --accent-wash:#262a44;
+  --accent-ink:#14151c;
+  --match:#43cd84;
+  --lonely:#eba949;
+  --viewfinder:#0a0b0f;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:Karla,"Helvetica Neue",Helvetica,Arial,sans-serif;
+  font-size:var(--step-1);
+  line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;
+}
+
+.app{
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  gap:10px;
+  height:100dvh;
+  max-width:760px;
+  margin:0 auto;
+  padding:max(10px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));
+}
+
+/* ---------- top bar ---------- */
+.bar{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:2px 4px}
+.mark{
+  font-family:Fraunces,"Iowan Old Style",Georgia,serif;
+  font-variation-settings:'SOFT' 90,'WONK' 1,'opsz' 40;
+  font-weight:600;
+  font-size:var(--step-3);
+  letter-spacing:-.015em;
+  margin:0;
+}
+.mark em{font-style:normal;color:var(--accent)}
+.readout{
+  font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:var(--step-0);
+  color:var(--text-soft);
+  font-variant-numeric:tabular-nums;
+  text-align:right;
+  white-space:nowrap;
+}
+.readout b{color:var(--match);font-weight:600}
+.readout i{color:var(--lonely);font-style:normal;font-weight:600}
+
+/* ---------- stage ---------- */
+.stage{
+  position:relative;
+  min-height:0;
+  border-radius:16px;
+  overflow:hidden;
+  background:var(--viewfinder);
+  border:1px solid var(--border);
+  box-shadow:var(--shadow);
+  touch-action:manipulation;
+}
+.stage video,.stage img{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  object-fit:contain;
+  display:none;
+}
+.stage.live video{display:block}
+.stage.still img{display:block}
+#overlay{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+
+.curtain{
+  position:absolute;inset:0;
+  display:grid;place-content:center;
+  gap:14px;
+  padding:28px;
+  text-align:center;
+  background:
+    radial-gradient(120% 90% at 50% 0%,rgba(90,99,201,.20),transparent 62%),
+    var(--viewfinder);
+  color:#ece8df;
+}
+.curtain[hidden]{display:none}
+.curtain h2{
+  font-family:Fraunces,"Iowan Old Style",Georgia,serif;
+  font-variation-settings:'SOFT' 90,'WONK' 1;
+  font-weight:600;font-size:1.5rem;margin:0;
+  text-wrap:balance;
+}
+.curtain p{margin:0;color:#a6a8bb;max-width:34ch;font-size:var(--step-1)}
+.curtain .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* ---------- dock ---------- */
+.dock{display:flex;flex-direction:column;gap:10px}
+
+.chips{
+  display:flex;gap:7px;overflow-x:auto;padding:1px 1px 3px;
+  scrollbar-width:none;
+}
+.chips::-webkit-scrollbar{display:none}
+.chips:empty{display:none}
+.chip{
+  flex:0 0 auto;
+  display:inline-flex;align-items:center;gap:7px;
+  padding:6px 12px 6px 8px;
+  border-radius:999px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  color:var(--text-soft);
+  font-size:var(--step-0);
+  font-weight:600;
+  cursor:pointer;
+  transition:border-color .15s,color .15s,background .15s;
+}
+.chip .dot{width:11px;height:11px;border-radius:3px;flex:0 0 auto;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.chip.on{border-color:var(--accent);color:var(--text);background:var(--accent-wash)}
+.chip.odd{border-style:dashed}
+.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.controls{display:flex;gap:8px;align-items:stretch}
+button{font:inherit;color:inherit}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:50px;padding:0 18px;
+  border-radius:13px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  font-weight:700;font-size:var(--step-1);
+  cursor:pointer;
+  transition:transform .12s ease,background .15s,border-color .15s;
+}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{flex:1;background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.icon{width:52px;padding:0;flex:0 0 auto}
+.btn.on{background:var(--accent-wash);border-color:var(--accent);color:var(--text)}
+.btn svg{width:21px;height:21px;display:block}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+
+.tune{
+  display:grid;gap:12px;
+  padding:14px 15px;
+  border:1px solid var(--border);
+  border-radius:13px;
+  background:var(--surface);
+}
+.tune[hidden]{display:none}
+.slider label{
+  display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  font-size:var(--step-0);color:var(--text-soft);
+  letter-spacing:.02em;
+  margin-bottom:5px;
+}
+.slider label span{
+  font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color:var(--text-faint);font-variant-numeric:tabular-nums;
+}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer;
+}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:99px;background:var(--surface-2)}
+input[type=range]::-moz-range-track{height:4px;border-radius:99px;background:var(--surface-2)}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:20px;height:20px;border-radius:50%;
+  background:var(--accent);border:3px solid var(--surface);margin-top:-8px;
+  box-shadow:0 1px 4px rgba(0,0,0,.25);
+}
+input[type=range]::-moz-range-thumb{
+  width:20px;height:20px;border-radius:50%;background:var(--accent);
+  border:3px solid var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.25);
+}
+input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:99px}
+
+.hint{
+  font-size:var(--step-0);
+  color:var(--text-faint);
+  text-align:center;
+  padding:0 6px;
+  min-height:1.2em;
+}
+.hint b{color:var(--text-soft);font-weight:600}
+
+#file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms !important;transition-duration:.01ms !important}
+}
+</style>
+
+<div class="app">
+  <header class="bar">
+    <h1 class="mark">Sock <em>Finder</em></h1>
+    <div class="readout" id="readout">point at the pile</div>
+  </header>
+
+  <div class="stage" id="stage">
+    <video id="cam" playsinline muted autoplay></video>
+    <img id="photo" alt="">
+    <canvas id="overlay"></canvas>
+
+    <div class="curtain" id="curtain">
+      <h2 id="curtain-title">Spread the socks out on the bed</h2>
+      <p id="curtain-msg">Lay them flat with a bit of space between each one, then point the camera straight down. Matching socks get a green box.</p>
+      <div class="row">
+        <button class="btn primary" id="start" style="flex:0 0 auto">Turn on camera</button>
+        <button class="btn" id="pick">Use a photo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="dock">
+    <div class="chips" id="chips"></div>
+
+    <div class="tune" hidden id="tune">
+      <div class="slider">
+        <label for="sens">Detection sensitivity <span id="sens-v">70</span></label>
+        <input type="range" id="sens" min="5" max="100" value="70">
+      </div>
+      <div class="slider">
+        <label for="picky">Match strictness <span id="picky-v">60</span></label>
+        <input type="range" id="picky" min="0" max="100" value="60">
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn primary" id="freeze" disabled>Freeze frame</button>
+      <button class="btn icon" id="flip" title="Switch camera" aria-label="Switch camera" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.3-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.3 6.4L3 16"/><path d="M3 21v-5h5"/></svg>
+      </button>
+      <button class="btn icon" id="photo-btn" title="Use a photo" aria-label="Use a photo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="12" cy="12" r="3.2"/><path d="M7.5 5 8.8 3h6.4l1.3 2"/></svg>
+      </button>
+      <button class="btn icon" id="tune-btn" title="Adjust" aria-label="Adjust" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2.2"/><circle cx="10" cy="16" r="2.2"/></svg>
+      </button>
+    </div>
+
+    <p class="hint" id="hint">Tap any sock to see which one it goes with.</p>
+  </div>
+
+  <input type="file" id="file" accept="image/*">
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============ elements ============ */
+const $ = function(id){ return document.getElementById(id); };
+const stage=$("stage"), video=$("cam"), photo=$("photo"), overlay=$("overlay");
+const curtain=$("curtain"), cTitle=$("curtain-title"), cMsg=$("curtain-msg");
+const readout=$("readout"), chipsEl=$("chips"), hint=$("hint");
+const btnStart=$("start"), btnPick=$("pick"), btnFreeze=$("freeze"),
+      btnFlip=$("flip"), btnPhoto=$("photo-btn"), btnTune=$("tune-btn");
+const tune=$("tune"), sens=$("sens"), sensV=$("sens-v"), picky=$("picky"), pickyV=$("picky-v");
+const fileIn=$("file");
+
+const octx = overlay.getContext("2d");
+const proc = document.createElement("canvas");
+const pctx = proc.getContext("2d",{willReadFrequently:true});
+
+/* ============ state ============ */
+const PROC_MAX = 320;
+let sourceKind="none";      // "video" | "photo"
+let stream=null, facing="environment";
+let frozen=false;
+let tracks=[], nextId=1, pairs=[], odds=[];
+let focus=-1;               // index into pairs, or -(oddIndex+2) for a lonely sock
+let lastRun=0, gap=140, chipSig="";
+const reduceMotion = matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+/* ============ tiny helpers ============ */
+function srcEl(){ return sourceKind==="photo" ? photo : video; }
+function srcDims(){
+  if(sourceKind==="video") return [video.videoWidth||0, video.videoHeight||0];
+  if(sourceKind==="photo") return [photo.naturalWidth||0, photo.naturalHeight||0];
+  return [0,0];
+}
+function ready(){
+  if(sourceKind==="video") return video.readyState>=2 && video.videoWidth>0;
+  if(sourceKind==="photo") return photo.complete && photo.naturalWidth>0;
+  return false;
+}
+
+/* ============ 1. background estimate ============ */
+/* The bedsheet is whatever colour covers most of the frame. */
+function estimateBg(d,w,h){
+  const bins=new Int32Array(4096), n=w*h;
+  for(let i=0;i<n;i+=2){
+    const p=i*4;
+    bins[((d[p]>>4)<<8)|((d[p+1]>>4)<<4)|(d[p+2]>>4)]++;
+  }
+  let best=-1,bi=0;
+  for(let i=0;i<4096;i++){ if(bins[i]>best){best=bins[i];bi=i;} }
+  const cr=(((bi>>8)&15)<<4)+8, cg=(((bi>>4)&15)<<4)+8, cb=((bi&15)<<4)+8;
+  let sr=0,sg=0,sb=0,c=0;
+  for(let i=0;i<n;i+=2){
+    const p=i*4, r=d[p], g=d[p+1], b=d[p+2];
+    if(Math.abs(r-cr)<22 && Math.abs(g-cg)<22 && Math.abs(b-cb)<22){ sr+=r;sg+=g;sb+=b;c++; }
+  }
+  return c ? [sr/c,sg/c,sb/c] : [cr,cg,cb];
+}
+
+/* ============ 2. foreground mask ============ */
+/* Anything that isn't sheet-coloured. Deliberately NOT clever about shadows:
+   a grey sock on a white sheet IS "the sheet, but darker", so any rule that
+   throws away darker-but-same-hue pixels throws away grey socks with them.
+   Shadows get rejected later, by the shape of their edges. */
+function buildMask(d,w,h,bg,thr){
+  const n=w*h, mask=new Uint8Array(n);
+  const bR=bg[0], bG=bg[1], bB=bg[2];
+  const t2=thr*thr;
+  for(let i=0;i<n;i++){
+    const p=i*4;
+    const dr=d[p]-bR, dg=d[p+1]-bG, db=d[p+2]-bB;
+    if(dr*dr+dg*dg+db*db >= t2) mask[i]=1;
+  }
+  return mask;
+}
+
+/* The sheet is almost never lit evenly — a lamp on one side, the window on the
+   other, your own shadow across the middle. So "sheet colour" is not one colour
+   but a smooth surface. Fit a quadratic through the pixels that currently look
+   like sheet; socks are the minority and get out-voted. */
+const LIGHT_N=10;
+function lightBasis(nx,ny,f){
+  const x2=nx*nx, y2=ny*ny;
+  f[0]=1;  f[1]=nx;    f[2]=ny;
+  f[3]=x2; f[4]=nx*ny; f[5]=y2;
+  f[6]=x2*nx; f[7]=x2*ny; f[8]=nx*y2; f[9]=y2*ny;
+}
+
+function fitLight(d,w,h,mask){
+  const N=LIGHT_N, A=new Float64Array(N*N);
+  const B=[new Float64Array(N),new Float64Array(N),new Float64Array(N)];
+  const f=new Float64Array(N);
+  let count=0;
+  for(let y=0;y<h;y+=2){
+    const ny=y/h*2-1;
+    for(let x=0;x<w;x+=2){
+      const i=y*w+x; if(mask[i]) continue;
+      lightBasis(x/w*2-1,ny,f);
+      const p=i*4;
+      for(let a=0;a<N;a++){
+        const fa=f[a];
+        for(let b=a;b<N;b++) A[a*N+b]+=fa*f[b];
+        B[0][a]+=fa*d[p]; B[1][a]+=fa*d[p+1]; B[2][a]+=fa*d[p+2];
+      }
+      count++;
+    }
+  }
+  if(count<250) return null;
+  for(let a=0;a<N;a++){
+    for(let b=0;b<a;b++) A[a*N+b]=A[b*N+a];
+    A[a*N+a]+=1e-3;                       // ridge term keeps it solvable
+  }
+  const coef=[];
+  for(let ch=0;ch<3;ch++){
+    const M=Float64Array.from(A), v=Float64Array.from(B[ch]);
+    for(let col=0;col<N;col++){
+      let piv=col;
+      for(let r=col+1;r<N;r++) if(Math.abs(M[r*N+col])>Math.abs(M[piv*N+col])) piv=r;
+      if(Math.abs(M[piv*N+col])<1e-9) return null;
+      if(piv!==col){
+        for(let k=0;k<N;k++){ const t=M[col*N+k]; M[col*N+k]=M[piv*N+k]; M[piv*N+k]=t; }
+        const t=v[col]; v[col]=v[piv]; v[piv]=t;
+      }
+      for(let r=col+1;r<N;r++){
+        const fac=M[r*N+col]/M[col*N+col];
+        if(!fac) continue;
+        for(let k=col;k<N;k++) M[r*N+k]-=fac*M[col*N+k];
+        v[r]-=fac*v[col];
+      }
+    }
+    const sol=new Float64Array(N);
+    for(let r=N-1;r>=0;r--){
+      let acc=v[r];
+      for(let k=r+1;k<N;k++) acc-=M[r*N+k]*sol[k];
+      sol[r]=acc/M[r*N+r];
+    }
+    coef.push(sol);
+  }
+  return coef;
+}
+
+/* Same test as buildMask, but "sheet colour" is read off the fitted surface. */
+function maskAgainstLight(d,w,h,coef,thr){
+  const mask=new Uint8Array(w*h), t2=thr*thr;
+  const c0=coef[0], c1=coef[1], c2=coef[2];
+  const f=new Float64Array(LIGHT_N);
+  for(let y=0;y<h;y++){
+    const ny=y/h*2-1;
+    for(let x=0;x<w;x++){
+      lightBasis(x/w*2-1,ny,f);
+      let br=0,bgc=0,bb=0;
+      for(let a=0;a<LIGHT_N;a++){ const fa=f[a]; br+=c0[a]*fa; bgc+=c1[a]*fa; bb+=c2[a]*fa; }
+      const i=y*w+x, p=i*4;
+      const dr=d[p]-br, dg=d[p+1]-bgc, db=d[p+2]-bb;
+      if(dr*dr+dg*dg+db*db >= t2) mask[i]=1;
+    }
+  }
+  return mask;
+}
+
+/* A crease fades in over many pixels; a sock has a hard outline. Average the
+   contrast straight across the blob's edge — soft-edged blobs are shadows. */
+function edgeContrast(d,w,h,lab,b){
+  const L=b.lab, N=[[1,0],[-1,0],[0,1],[0,-1]];
+  let sum=0, n=0;
+  function lum(x,y){
+    if(x<0)x=0; else if(x>=w)x=w-1;
+    if(y<0)y=0; else if(y>=h)y=h-1;
+    const p=(y*w+x)*4;
+    return .299*d[p]+.587*d[p+1]+.114*d[p+2];
+  }
+  for(let y=b.y0;y<b.y1;y++){
+    for(let x=b.x0;x<b.x1;x++){
+      if(lab[y*w+x]!==L) continue;
+      for(let k=0;k<4;k++){
+        const dx=N[k][0], dy=N[k][1], xx=x+dx, yy=y+dy;
+        if(xx<0||yy<0||xx>=w||yy>=h) continue;
+        if(lab[yy*w+xx]===L) continue;
+        sum+=Math.abs(lum(x-2*dx,y-2*dy)-lum(x+3*dx,y+3*dy));
+        n++;
+      }
+    }
+  }
+  return n ? sum/n : 0;
+}
+
+/* separable 3x3-ish min/max — cheap morphology */
+function morph(mask,w,h,r,grow){
+  const tmp=new Uint8Array(mask.length);
+  for(let y=0;y<h;y++){
+    const o=y*w;
+    for(let x=0;x<w;x++){
+      let v=grow?0:1;
+      for(let k=-r;k<=r;k++){
+        const xx=x+k; if(xx<0||xx>=w) continue;
+        if(grow){ if(mask[o+xx]){v=1;break;} }
+        else { if(!mask[o+xx]){v=0;break;} }
+      }
+      tmp[o+x]=v;
+    }
+  }
+  for(let x=0;x<w;x++){
+    for(let y=0;y<h;y++){
+      let v=grow?0:1;
+      for(let k=-r;k<=r;k++){
+        const yy=y+k; if(yy<0||yy>=h) continue;
+        if(grow){ if(tmp[yy*w+x]){v=1;break;} }
+        else { if(!tmp[yy*w+x]){v=0;break;} }
+      }
+      mask[y*w+x]=v;
+    }
+  }
+}
+
+/* ============ 3. connected components ============ */
+function labelBlobs(mask,w,h){
+  const n=w*h, lab=new Int32Array(n), stack=new Int32Array(n), blobs=[];
+  let cur=0;
+  for(let i=0;i<n;i++){
+    if(!mask[i]||lab[i]) continue;
+    cur++;
+    let sp=0; stack[sp++]=i; lab[i]=cur;
+    let count=0,minX=w,maxX=0,minY=h,maxY=0,sx=0,sy=0;
+    while(sp>0){
+      const q=stack[--sp], x=q%w, y=(q/w)|0;
+      count++; sx+=x; sy+=y;
+      if(x<minX)minX=x; if(x>maxX)maxX=x;
+      if(y<minY)minY=y; if(y>maxY)maxY=y;
+      for(let dy=-1;dy<=1;dy++){
+        const yy=y+dy; if(yy<0||yy>=h) continue;
+        for(let dx=-1;dx<=1;dx++){
+          const xx=x+dx; if(xx<0||xx>=w||(!dx&&!dy)) continue;
+          const j=yy*w+xx;
+          if(mask[j]&&!lab[j]){ lab[j]=cur; stack[sp++]=j; }
+        }
+      }
+    }
+    blobs.push({lab:cur,area:count,x0:minX,y0:minY,x1:maxX+1,y1:maxY+1,cx:sx/count,cy:sy/count});
+  }
+  return {lab:lab,blobs:blobs,count:cur};
+}
+
+/* ============ 4. describe each sock ============ */
+function describe(d,w,h,lab,blobs,keep){
+  const K=keep.length;
+  const map=new Int32Array(blobs.length+2).fill(-1);
+  for(let k=0;k<K;k++) map[keep[k].lab]=k;
+
+  const hue=new Float64Array(K*12), hw=new Float64Array(K);
+  const sS=new Float64Array(K), sV=new Float64Array(K), sV2=new Float64Array(K);
+  const eHit=new Float64Array(K), eAll=new Float64Array(K);
+
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      const i=y*w+x, L=lab[i]; if(!L) continue;
+      const k=map[L]; if(k<0) continue;
+      const p=i*4, r=d[p], g=d[p+1], b=d[p+2];
+      const mx=Math.max(r,g,b), mn=Math.min(r,g,b), c=mx-mn;
+      let hh=0;
+      if(c>0){
+        if(mx===r) hh=(g-b)/c; else if(mx===g) hh=(b-r)/c+2; else hh=(r-g)/c+4;
+        hh*=60; if(hh<0) hh+=360;
+      }
+      const s = mx===0 ? 0 : c/mx*255;
+      const wgt=(s/255)*(0.35+0.65*(mx/255));
+      hue[k*12+Math.min(11,(hh/30)|0)]+=wgt; hw[k]+=wgt;
+      sS[k]+=s; sV[k]+=mx; sV2[k]+=mx*mx;
+      if(x+1<w && lab[i+1]===L){
+        const p2=(i+1)*4, v2=Math.max(d[p2],d[p2+1],d[p2+2]);
+        eAll[k]++; if(Math.abs(v2-mx)>24) eHit[k]++;
+      }
+    }
+  }
+
+  const out=[];
+  for(let k=0;k<K;k++){
+    const b=keep[k], n=b.area;
+    const hist=new Float64Array(12);
+    if(hw[k]>0) for(let j=0;j<12;j++) hist[j]=hue[k*12+j]/hw[k];
+    const v=sV[k]/n;
+    out.push({
+      x0:b.x0,y0:b.y0,x1:b.x1,y1:b.y1,cx:b.cx,cy:b.cy,area:n,
+      hue:hist,
+      s:sS[k]/n,
+      v:v,
+      vStd:Math.sqrt(Math.max(0,sV2[k]/n - v*v)),
+      edge:eAll[k] ? eHit[k]/eAll[k] : 0,
+      chroma:hw[k]/n
+    });
+  }
+  return out;
+}
+
+/* ============ 5. how alike are two socks ============ */
+function sockDist(a,b){
+  let hueD=0;
+  for(let i=0;i<12;i++) hueD+=Math.abs(a.hue[i]-b.hue[i]);
+  hueD*=.5;                                     // 0 = identical colour mix
+
+  // hue only means something when there IS colour; white/grey/black socks
+  // have to be told apart by brightness and texture instead.
+  const satW=Math.min(a.s,b.s)/255;
+  const wHue=(.30+.70*satW)*1.35;
+
+  const dS=Math.abs(a.s-b.s)/255;
+  const dV=Math.abs(a.v-b.v)/255;
+  const dT=Math.min(1,Math.abs(a.vStd-b.vStd)/48);
+  const dE=Math.min(1,Math.abs(a.edge-b.edge)/.22);
+  const dA=Math.abs(a.area-b.area)/Math.max(a.area,b.area);
+
+  const wS=.85,wV=1.15,wT=.55,wE=.45,wA=.40;
+  const sum=wHue+wS+wV+wT+wE+wA;
+  return (wHue*hueD + wS*dS + wV*dV + wT*dT + wE*dE + wA*dA)/sum;
+}
+
+/* ============ 6. tracking (keeps boxes from jittering) ============ */
+function updateTracks(dets,w,h){
+  const diag=Math.hypot(w,h);
+  const cand=[];
+  for(let i=0;i<dets.length;i++){
+    for(let j=0;j<tracks.length;j++){
+      const t=tracks[j], dt=dets[i];
+      const cd=Math.hypot(dt.cx-t.cx,dt.cy-t.cy)/diag;
+      const ar=Math.abs(dt.area-t.area)/Math.max(dt.area,t.area);
+      const c=cd*3+ar*.7;
+      if(c<.95) cand.push([c,i,j]);
+    }
+  }
+  cand.sort(function(p,q){return p[0]-q[0];});
+  const usedD=new Uint8Array(dets.length), usedT=new Uint8Array(tracks.length);
+  const link=new Int32Array(dets.length).fill(-1);
+  for(let c=0;c<cand.length;c++){
+    const e=cand[c];
+    if(usedD[e[1]]||usedT[e[2]]) continue;
+    usedD[e[1]]=1; usedT[e[2]]=1; link[e[1]]=e[2];
+  }
+
+  const B=.45, F=.30;      // box / feature smoothing
+  for(let i=0;i<dets.length;i++){
+    const d=dets[i];
+    if(link[i]<0){
+      tracks.push({id:nextId++,age:0,miss:0,
+        x0:d.x0,y0:d.y0,x1:d.x1,y1:d.y1,cx:d.cx,cy:d.cy,area:d.area,
+        hue:Float64Array.from(d.hue),s:d.s,v:d.v,vStd:d.vStd,edge:d.edge,chroma:d.chroma});
+    }else{
+      const t=tracks[link[i]];
+      t.x0+=(d.x0-t.x0)*B; t.y0+=(d.y0-t.y0)*B;
+      t.x1+=(d.x1-t.x1)*B; t.y1+=(d.y1-t.y1)*B;
+      t.cx+=(d.cx-t.cx)*B; t.cy+=(d.cy-t.cy)*B;
+      t.area+=(d.area-t.area)*B;
+      for(let j=0;j<12;j++) t.hue[j]+=(d.hue[j]-t.hue[j])*F;
+      t.s+=(d.s-t.s)*F; t.v+=(d.v-t.v)*F;
+      t.vStd+=(d.vStd-t.vStd)*F; t.edge+=(d.edge-t.edge)*F;
+      t.chroma+=(d.chroma-t.chroma)*F;
+      t.age++; t.miss=0;
+    }
+  }
+  for(let j=0;j<tracks.length;j++) if(!usedT[j]) tracks[j].miss++;
+  tracks=tracks.filter(function(t){return t.miss<=5;});
+}
+
+/* ============ 7. pair them up ============ */
+function matchPairs(list,thr){
+  const cand=[];
+  for(let i=0;i<list.length;i++)
+    for(let j=i+1;j<list.length;j++){
+      const d=sockDist(list[i],list[j]);
+      if(d<thr) cand.push([d,i,j]);
+    }
+  cand.sort(function(a,b){return a[0]-b[0];});
+  const taken=new Uint8Array(list.length), out=[];
+  for(let c=0;c<cand.length;c++){
+    const e=cand[c];
+    if(taken[e[1]]||taken[e[2]]) continue;
+    taken[e[1]]=1; taken[e[2]]=1;
+    out.push({a:list[e[1]],b:list[e[2]],score:e[0]});
+  }
+  const lonely=[];
+  for(let i=0;i<list.length;i++) if(!taken[i]) lonely.push(list[i]);
+  return {pairs:out,odds:lonely};
+}
+
+/* ============ the analysis pass ============ */
+function analyze(){
+  const dim=srcDims(), sw=dim[0], sh=dim[1];
+  if(!sw||!sh) return;
+  const scale=PROC_MAX/Math.max(sw,sh);
+  const w=Math.max(64,Math.round(sw*scale)), h=Math.max(64,Math.round(sh*scale));
+  if(proc.width!==w||proc.height!==h){ proc.width=w; proc.height=h; }
+
+  try{ pctx.drawImage(srcEl(),0,0,w,h); }catch(e){ return; }
+  const img=pctx.getImageData(0,0,w,h), d=img.data;
+
+  const thr=84-(+sens.value)/100*70;                 // higher slider = finds fainter socks
+  const bg=estimateBg(d,w,h);
+  let mask=buildMask(d,w,h,bg,thr);
+  // one flat guess, then two passes of "fit the light, re-cut the mask"
+  for(let pass=0;pass<3;pass++){
+    const coef=fitLight(d,w,h,mask);
+    if(!coef) break;
+    mask=maskAgainstLight(d,w,h,coef,thr);
+  }
+  morph(mask,w,h,2,true);                            // close: bridge stripes & logos
+  morph(mask,w,h,3,false);                           // open: drop specks + lint
+  morph(mask,w,h,2,true);
+
+  const cc=labelBlobs(mask,w,h);
+  const total=w*h;
+  const minEdge=4+(100-(+sens.value))/100*16;
+  const keep=cc.blobs.filter(function(b){
+    if(b.area < total*0.0035) return false;          // too small to be a sock
+    if(b.area > total*0.30) return false;            // that's the duvet, or you
+    const bw=b.x1-b.x0, bh=b.y1-b.y0;
+    if(Math.max(bw,bh)/Math.min(bw,bh) >= 7) return false;
+    return edgeContrast(d,w,h,cc.lab,b) > minEdge;   // soft edge = shadow, not sock
+  }).sort(function(a,b){return b.area-a.area;}).slice(0,16);
+
+  const dets=describe(d,w,h,cc.lab,cc.blobs,keep);
+  updateTracks(dets,w,h);
+
+  const visible=tracks.filter(function(t){return t.age>=2 && t.miss<=2;});
+  const pt=0.38-(+picky.value)/100*0.28;
+  const res=matchPairs(visible,pt);
+  pairs=res.pairs; odds=res.odds;
+  if(focus>=pairs.length) focus=-1;
+  syncChips();
+}
+
+/* ============ drawing ============ */
+function mediaRect(){
+  const cw=overlay.width, ch=overlay.height;
+  const dim=srcDims(), sw=dim[0], sh=dim[1];
+  if(!sw||!sh) return {x:0,y:0,w:cw,h:ch,sx:1,sy:1};
+  const ma=sw/sh, ca=cw/ch;
+  let dw,dh;
+  if(ma>ca){ dw=cw; dh=cw/ma; } else { dh=ch; dw=ch*ma; }
+  return {x:(cw-dw)/2, y:(ch-dh)/2, w:dw, h:dh, sx:dw/proc.width, sy:dh/proc.height};
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+function css(name){
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function boxOf(t,m,pad){
+  pad=pad||0;
+  return {
+    x:m.x+t.x0*m.sx-pad,
+    y:m.y+t.y0*m.sy-pad,
+    w:(t.x1-t.x0)*m.sx+pad*2,
+    h:(t.y1-t.y0)*m.sy+pad*2
+  };
+}
+
+function drawBox(ctx,b,color,lw,dash,label,dim){
+  ctx.save();
+  if(dim) ctx.globalAlpha=.35;
+  ctx.setLineDash(dash||[]);
+  ctx.lineWidth=lw;
+  ctx.strokeStyle=color;
+  ctx.lineJoin="round";
+  ctx.shadowColor="rgba(0,0,0,.55)";
+  ctx.shadowBlur=6;
+  roundRect(ctx,b.x,b.y,b.w,b.h,Math.min(14,b.w*.22,b.h*.22));
+  ctx.stroke();
+  ctx.shadowBlur=0;
+  ctx.setLineDash([]);
+  if(label){
+    ctx.font="600 13px 'IBM Plex Mono',ui-monospace,Menlo,monospace";
+    const tw=ctx.measureText(label).width;
+    const bx=b.x+b.w/2-(tw+16)/2, by=b.y-11;
+    ctx.fillStyle=color;
+    roundRect(ctx,bx,by,tw+16,22,11);
+    ctx.fill();
+    ctx.fillStyle="#08110c";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(label,b.x+b.w/2,by+12);
+  }
+  ctx.restore();
+}
+
+function render(ts){
+  requestAnimationFrame(render);
+
+  // keep the canvas backing store in step with its box
+  const r=stage.getBoundingClientRect();
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const W=Math.round(r.width*dpr), H=Math.round(r.height*dpr);
+  if(overlay.width!==W||overlay.height!==H){ overlay.width=W; overlay.height=H; }
+
+  octx.setTransform(dpr,0,0,dpr,0,0);
+  octx.clearRect(0,0,r.width,r.height);
+
+  if(sourceKind==="none") return;
+
+  // Analysis runs slower than the display, and paces itself: on a slow phone
+  // it simply runs less often instead of stalling the overlay.
+  if(!frozen && ready() && ts-lastRun>gap){
+    lastRun=ts;
+    const t0=performance.now();
+    try{ analyze(); }catch(e){}
+    gap=Math.min(600,Math.max(140,(performance.now()-t0)*2.2));
+  }
+
+  const m=mediaRect();
+  const s=1/dpr;
+  const M={x:m.x*s,y:m.y*s,w:m.w*s,h:m.h*s,sx:m.sx*s,sy:m.sy*s};
+
+  const green=css("--match")||"#2fae6a";
+  const amber=css("--lonely")||"#d98b28";
+  const focused = focus!==-1;
+
+  if(focused){
+    octx.fillStyle="rgba(8,9,14,.62)";
+    octx.fillRect(0,0,r.width,r.height);
+  }
+
+  const pulse = (!reduceMotion && focused) ? 1+0.35*Math.sin(ts/260) : 1;
+
+  for(let i=0;i<pairs.length;i++){
+    const p=pairs[i];
+    const on = focus===i;
+    const dim = focused && !on;
+    const lw = on ? 4.5*pulse : 3;
+    const ba=boxOf(p.a,M,3), bb=boxOf(p.b,M,3);
+    drawBox(octx,ba,green,lw,null,"PAIR "+(i+1),dim);
+    drawBox(octx,bb,green,lw,null,"PAIR "+(i+1),dim);
+    if(on){
+      octx.save();
+      octx.strokeStyle=green; octx.lineWidth=2; octx.setLineDash([7,6]);
+      octx.globalAlpha=.9;
+      octx.beginPath();
+      octx.moveTo(ba.x+ba.w/2,ba.y+ba.h/2);
+      octx.lineTo(bb.x+bb.w/2,bb.y+bb.h/2);
+      octx.stroke();
+      octx.restore();
+    }
+  }
+
+  for(let i=0;i<odds.length;i++){
+    const on = focus===-(i+2);
+    const dim = focused && !on;
+    drawBox(octx,boxOf(odds[i],M,3),amber,on?4*pulse:2.5,[9,7],on?"NO MATCH":null,dim);
+  }
+}
+
+/* ============ chips + readout ============ */
+function swatch(t){
+  let bi=0,bv=-1;
+  for(let i=0;i<12;i++) if(t.hue[i]>bv){bv=t.hue[i];bi=i;}
+  const sat=Math.min(100,Math.round(t.s/255*115));
+  const light=Math.max(18,Math.min(88,Math.round(t.v/255*78)));
+  if(t.chroma<0.06 || sat<12) return "hsl(220 6% "+light+"%)";
+  return "hsl("+(bi*30+15)+" "+sat+"% "+light+"%)";
+}
+
+function syncChips(){
+  const sig = pairs.map(function(p){return p.a.id+"-"+p.b.id;}).join(",")+"|"+
+              odds.map(function(o){return o.id;}).join(",")+"|"+focus;
+  if(sig===chipSig) return;
+  chipSig=sig;
+
+  const np=pairs.length, no=odds.length;
+  if(!np&&!no) readout.textContent = frozen ? "nothing found" : "looking…";
+  else readout.innerHTML =
+    "<b>"+np+"</b> pair"+(np===1?"":"s")+
+    (no ? " · <i>"+no+"</i> odd" : "");
+
+  updateHint();
+  chipsEl.textContent="";
+  for(let i=0;i<pairs.length;i++){
+    chipsEl.appendChild(makeChip("Pair "+(i+1),swatch(pairs[i].a),i,false));
+  }
+  for(let i=0;i<odds.length;i++){
+    chipsEl.appendChild(makeChip("Odd one",swatch(odds[i]),-(i+2),true));
+  }
+}
+
+function makeChip(text,color,idx,isOdd){
+  const b=document.createElement("button");
+  b.type="button";
+  b.className="chip"+(focus===idx?" on":"")+(isOdd?" odd":"");
+  const dot=document.createElement("span");
+  dot.className="dot"; dot.style.background=color;
+  b.appendChild(dot);
+  b.appendChild(document.createTextNode(text));
+  b.addEventListener("click",function(){
+    focus = (focus===idx) ? -1 : idx;
+    chipSig=""; syncChips(); updateHint();
+  });
+  return b;
+}
+
+function updateHint(){
+  if(focus>=0) hint.innerHTML="Showing <b>Pair "+(focus+1)+"</b>. Tap again to show everything.";
+  else if(focus<-1) hint.innerHTML="This one has <b>no match</b> in frame yet.";
+  else if(pairs.length||odds.length) hint.textContent="Tap any sock to see which one it goes with.";
+  else hint.textContent="Spread the socks apart so they don’t touch each other.";
+}
+
+/* ============ tapping a sock ============ */
+overlay.addEventListener("pointerdown",function(e){
+  if(sourceKind==="none") return;
+  const r=overlay.getBoundingClientRect();
+  const px=e.clientX-r.left, py=e.clientY-r.top;
+  const dpr=Math.min(2,window.devicePixelRatio||1), s=1/dpr;
+  const m=mediaRect();
+  const M={x:m.x*s,y:m.y*s,sx:m.sx*s,sy:m.sy*s};
+
+  function hit(t){
+    const b=boxOf(t,M,6);
+    return px>=b.x&&px<=b.x+b.w&&py>=b.y&&py<=b.y+b.h;
+  }
+  for(let i=0;i<pairs.length;i++){
+    if(hit(pairs[i].a)||hit(pairs[i].b)){ focus=(focus===i)?-1:i; chipSig=""; syncChips(); updateHint(); return; }
+  }
+  for(let i=0;i<odds.length;i++){
+    if(hit(odds[i])){ const k=-(i+2); focus=(focus===k)?-1:k; chipSig=""; syncChips(); updateHint(); return; }
+  }
+  focus=-1; chipSig=""; syncChips(); updateHint();
+});
+
+/* ============ camera ============ */
+function stopStream(){
+  if(stream){ stream.getTracks().forEach(function(t){t.stop();}); stream=null; }
+}
+
+async function startCamera(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    return showError("This browser won’t give a web page camera access.",
+                     "Tap “Use a photo” and pick a picture of the socks instead.");
+  }
+  btnStart.disabled=true; btnStart.textContent="Starting…";
+  stopStream();
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode:{ideal:facing}, width:{ideal:1280}, height:{ideal:720} },
+      audio:false
+    });
+  }catch(err){
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+    }catch(err2){
+      btnStart.disabled=false; btnStart.textContent="Turn on camera";
+      const denied = err2 && (err2.name==="NotAllowedError"||err2.name==="SecurityError");
+      return showError(
+        denied ? "The camera is blocked for this page." : "No camera available here.",
+        denied ? "Allow camera access in your browser’s address bar, then try again."
+               : "Tap “Use a photo” and pick a picture of the socks instead.");
+    }
+  }
+  video.srcObject=stream;
+  try{ await video.play(); }catch(e){}
+  photo.removeAttribute("src");
+  sourceKind="video";
+  stage.classList.add("live"); stage.classList.remove("still");
+  curtain.hidden=true;
+  frozen=false; tracks=[]; pairs=[]; odds=[]; focus=-1; chipSig="";
+  btnFreeze.disabled=false; btnFreeze.textContent="Freeze frame"; btnFreeze.classList.remove("on");
+  btnFlip.disabled=false;
+  btnStart.disabled=false; btnStart.textContent="Turn on camera";
+  updateHint();
+}
+
+function showError(title,msg){
+  cTitle.textContent=title;
+  cMsg.textContent=msg;
+  curtain.hidden=false;
+  stage.classList.remove("live","still");
+  sourceKind="none";
+  btnFreeze.disabled=true; btnFlip.disabled=true;
+  readout.textContent="camera off";
+}
+
+btnStart.addEventListener("click",startCamera);
+
+btnFlip.addEventListener("click",function(){
+  facing = facing==="environment" ? "user" : "environment";
+  frozen=false;
+  startCamera();
+});
+
+btnFreeze.addEventListener("click",function(){
+  if(sourceKind==="none") return;
+  frozen=!frozen;
+  if(sourceKind==="video"){ if(frozen) video.pause(); else video.play().catch(function(){}); }
+  btnFreeze.textContent = frozen ? "Go live" : "Freeze frame";
+  btnFreeze.classList.toggle("on",frozen);
+});
+
+/* ============ photo fallback ============ */
+function pickPhoto(){ fileIn.click(); }
+btnPick.addEventListener("click",pickPhoto);
+btnPhoto.addEventListener("click",pickPhoto);
+
+fileIn.addEventListener("change",function(){
+  const f=fileIn.files && fileIn.files[0];
+  if(!f) return;
+  const url=URL.createObjectURL(f);
+  photo.onload=function(){
+    stopStream();
+    video.srcObject=null;
+    sourceKind="photo";
+    stage.classList.add("still"); stage.classList.remove("live");
+    curtain.hidden=true;
+    frozen=false; tracks=[]; pairs=[]; odds=[]; focus=-1; chipSig="";
+    btnFreeze.disabled=true; btnFlip.disabled=true;
+    updateHint();
+  };
+  photo.onerror=function(){ showError("That file wouldn’t open.","Try a JPEG or PNG photo of the socks."); };
+  photo.src=url;
+  fileIn.value="";
+});
+
+/* ============ tuning ============ */
+btnTune.addEventListener("click",function(){
+  const open=tune.hidden;
+  tune.hidden=!open;
+  btnTune.classList.toggle("on",open);
+  btnTune.setAttribute("aria-expanded",String(open));
+});
+sens.addEventListener("input",function(){ sensV.textContent=sens.value; tracks=[]; chipSig=""; });
+picky.addEventListener("input",function(){ pickyV.textContent=picky.value; chipSig=""; });
+
+/* ============ go ============ */
+updateHint();
+requestAnimationFrame(render);
+})();
+</script>
+
+</body>
+</html>

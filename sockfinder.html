@@ -332,7 +332,7 @@ let stream=null, facing="environment";
 let frozen=false;
 let tracks=[], nextId=1, pairs=[], odds=[];
 let focus=-1;               // index into pairs, or -(oddIndex+2) for a lonely sock
-let lastRun=0, chipSig="";
+let lastRun=0, gap=140, chipSig="";
 const reduceMotion = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 /* ============ tiny helpers ============ */
@@ -813,8 +813,14 @@ function render(ts){
 
   if(sourceKind==="none") return;
 
-  // analysis runs slower than the display
-  if(!frozen && ready() && ts-lastRun>140){ lastRun=ts; try{ analyze(); }catch(e){} }
+  // Analysis runs slower than the display, and paces itself: on a slow phone
+  // it simply runs less often instead of stalling the overlay.
+  if(!frozen && ready() && ts-lastRun>gap){
+    lastRun=ts;
+    const t0=performance.now();
+    try{ analyze(); }catch(e){}
+    gap=Math.min(600,Math.max(140,(performance.now()-t0)*2.2));
+  }
 
   const m=mediaRect();
   const s=1/dpr;

@@ -1,40 +1,15 @@
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { PAGE, wrap } from "./shell.js";
 
-const ROOT = dirname(fileURLToPath(import.meta.url));
-const PAGE = join(ROOT, "sockfinder.html");
 const PORT = Number(process.env.PORT) || 5173;
-
-/* The page is authored as a fragment (title, styles, markup, script) so the
-   same file can be served here and published as a hosted artifact. We wrap it
-   in a document on the way out — one source of truth, no build step. */
-const SHELL_HEAD = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#14151c">
-<meta name="color-scheme" content="light dark">
-<style>*{box-sizing:border-box}html,body{margin:0;padding:0}</style>
-</head>
-<body>
-`;
-const SHELL_FOOT = `
-</body>
-</html>
-`;
 
 // Re-read only when the file actually changed, so edits show up on refresh.
 let cache = { mtime: 0, html: "" };
-async function renderPage() {
+async function renderCached() {
   const { mtimeMs } = await stat(PAGE);
-  if (mtimeMs !== cache.mtime) {
-    const body = await readFile(PAGE, "utf8");
-    cache = { mtime: mtimeMs, html: SHELL_HEAD + body + SHELL_FOOT };
-  }
+  if (mtimeMs !== cache.mtime) cache = { mtime: mtimeMs, html: wrap(await readFile(PAGE, "utf8")) };
   return cache.html;
 }
 
@@ -53,7 +28,7 @@ const server = createServer(async (req, res) => {
   const path = new URL(req.url, "http://localhost").pathname;
   try {
     if (path === "/" || path === "/index.html") {
-      return send(res, 200, "text/html; charset=utf-8", await renderPage());
+      return send(res, 200, "text/html; charset=utf-8", await renderCached());
     }
     if (path === "/sockfinder.html") {
       return send(res, 200, "text/html; charset=utf-8", await readFile(PAGE, "utf8"));
