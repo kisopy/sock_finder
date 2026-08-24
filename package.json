@@ -1,0 +1,13 @@
+{
+  "name": "sock-finder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Camera app that spots matching sock pairs on the bed and boxes them in green.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": { "node": ">=18" }
+}
